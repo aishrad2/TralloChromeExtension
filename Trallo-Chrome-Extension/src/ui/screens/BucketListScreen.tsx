@@ -180,12 +180,12 @@ export function BucketListScreen() {
         />
       </Field>
 
-      <Field label="Address" htmlFor="bucket-address">
+      <Field label="Google Maps Link" htmlFor="bucket-address">
         <TextInput
           id="bucket-address"
           value={form.address}
           onChange={(v) => set('address', v)}
-          placeholder="6 Chome-1-16 Toyosu, Koto City, Tokyo"
+          placeholder="https://www.google.com/maps/place/"
           icon={<MapPinIcon size={14} />}
         />
       </Field>

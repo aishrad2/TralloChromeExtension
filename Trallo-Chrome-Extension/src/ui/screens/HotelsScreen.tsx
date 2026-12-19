@@ -159,12 +159,12 @@ export function HotelsScreen() {
         />
       </Field>
 
-      <Field label="Address" htmlFor="hotel-address">
+      <Field label="Google Maps Link" htmlFor="hotel-address">
         <TextInput
           id="hotel-address"
           value={form.address}
           onChange={(v) => set('address', v)}
-          placeholder="23 Tenjincho, Shinjuku City, Tokyo"
+          placeholder="https://www.google.com/maps/place/"
           icon={<MapPinIcon size={14} />}
         />
       </Field>
