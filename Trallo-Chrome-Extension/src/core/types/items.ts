@@ -1,12 +1,5 @@
 import type { TabName } from './tabs'
 
-/** Dropdown values, copied verbatim from the master template's data validation. */
-export const NECESSITY_LEVELS = [
-  'Only need one for group',
-  'Everyone needs to bring',
-  'Optional',
-] as const
-export type Necessity = (typeof NECESSITY_LEVELS)[number]
 
 export const EXPENSE_TYPES = ['Flight', 'Hotel', 'Bucket List', 'Packing List'] as const
 export type ExpenseType = (typeof EXPENSE_TYPES)[number]
@@ -75,7 +68,6 @@ export type PackingItem = TripItemBase & {
   tab: 'Packing List'
   item: string
   category?: string
-  necessity?: Necessity
   assignedTo?: string
   notes?: string
   /** (added column) Drives the "N% Complete" badge. */

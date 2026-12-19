@@ -1,4 +1,4 @@
-import { NECESSITY_LEVELS, NOTE_CATEGORIES, EXPENSE_TYPES } from '../types/items'
+import { NOTE_CATEGORIES, EXPENSE_TYPES } from '../types/items'
 import { TAB_NAMES, type TabName } from '../types/tabs'
 
 /**
@@ -95,12 +95,10 @@ export const TAB_SPECS: Record<TabName, TabSpec> = {
       s('ID', 'rowId'),
       s('Item Name', 'item'),
       s('Category', 'category'),
-      s('Necessity Level', 'necessity'),
       s('Assignee(s)', 'assignedTo'),
       s('Notes', 'notes'),
       { header: 'Packed', key: 'packed', kind: 'boolean' },
     ],
-    validations: [{ header: 'Necessity Level', values: NECESSITY_LEVELS }],
     checkboxes: ['Packed'],
   },
   'Budgeting & Expenses': {

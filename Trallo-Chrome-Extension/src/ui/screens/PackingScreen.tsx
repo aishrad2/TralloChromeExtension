@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { NECESSITY_LEVELS, type Necessity, type PackingItem } from '../../core/types/items'
+import { type PackingItem } from '../../core/types/items'
 import { useTrip } from '../../state/useTrip'
 import { GhostButton, PrimaryButton } from '../components/Buttons'
 import { Badge } from '../components/Cards'
-import { Checkbox, Field, FormRow, Select, TextArea, TextInput } from '../components/Form'
+import { Checkbox, Field, FormRow, TextArea, TextInput } from '../components/Form'
 import { SavedList, SavedRow } from '../components/SavedList'
 import { CloseIcon, SaveIcon, TagIcon, UndoIcon, UsersIcon } from '../components/icons'
 import { useDirtyForm } from '../hooks'
@@ -12,7 +12,6 @@ import { ModuleShell } from './ModuleShell'
 type PackingForm = {
   item: string
   category: string
-  necessity: string
   assignedTo: string
   notes: string
   packed: boolean
@@ -21,7 +20,6 @@ type PackingForm = {
 const BLANK: PackingForm = {
   item: '',
   category: '',
-  necessity: '',
   assignedTo: '',
   notes: '',
   packed: false,
@@ -31,7 +29,6 @@ function fromItem(item: PackingItem): PackingForm {
   return {
     item: item.item ?? '',
     category: item.category ?? '',
-    necessity: item.necessity ?? '',
     assignedTo: item.assignedTo ?? '',
     notes: item.notes ?? '',
     packed: item.packed,
@@ -74,7 +71,6 @@ export function PackingScreen() {
       tab: 'Packing List' as const,
       item: form.item.trim(),
       category: form.category.trim() || undefined,
-      necessity: (form.necessity || undefined) as Necessity | undefined,
       assignedTo: form.assignedTo.trim() || undefined,
       notes: form.notes.trim() || undefined,
       packed: form.packed,
@@ -102,7 +98,6 @@ export function PackingScreen() {
             <SavedRow
               key={packingItem.rowId}
               title={packingItem.item || 'Untitled item'}
-              badges={[packingItem.category ?? '', packingItem.necessity ?? ''].filter(Boolean)}
               lines={[
                 packingItem.assignedTo ? `Assigned to ${packingItem.assignedTo}` : undefined,
                 packingItem.notes,
@@ -146,20 +141,6 @@ export function PackingScreen() {
           value={form.category}
           onChange={(v) => set('category', v)}
           placeholder="Electronics & Gear"
-        />
-      </Field>
-
-      <Field
-        label="Necessity Level"
-        htmlFor="pack-necessity"
-        hint="Says whether everyone packs this or the group shares one."
-      >
-        <Select
-          id="pack-necessity"
-          value={form.necessity}
-          onChange={(v) => set('necessity', v)}
-          options={NECESSITY_LEVELS}
-          placeholder="Choose a level…"
         />
       </Field>
 
