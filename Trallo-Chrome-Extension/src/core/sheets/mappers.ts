@@ -1,20 +1,34 @@
-import type { Layover, TripItem } from '../types/items'
+import type { FlightLeg, Layover, TripItem } from '../types/items'
 import type { HeaderValidationResult } from '../types/errors'
-import { columnLetter, type FieldSpec, type TabSpec } from './schema'
+import { columnLetter, type FieldSpec, type FlightLegColumn, type TabSpec } from './schema'
 
 export type CellValue = string | number | boolean | null
 
 /** header text -> 0-based column index, as found in the sheet's row 1. */
-export type HeaderIndex = Record<string, number>
+const HEADER_OCCURRENCES: unique symbol = Symbol('headerOccurrences')
+export type HeaderIndex = Record<string, number> & {
+  [HEADER_OCCURRENCES]: Record<string, number[]>
+}
 
 export function indexHeaders(headerRow: readonly CellValue[] = []): HeaderIndex {
-  const index: HeaderIndex = {}
+  const index: HeaderIndex = Object.create(null)
+  index[HEADER_OCCURRENCES] = {}
   headerRow.forEach((cell, i) => {
     const key = String(cell ?? '').trim()
-    // First occurrence wins, so a stray duplicate header can't shadow the real one.
+    const occurrences = index[HEADER_OCCURRENCES][key] ?? (index[HEADER_OCCURRENCES][key] = [])
+    occurrences.push(i)
     if (key && !(key in index)) index[key] = i
   })
   return index
+}
+
+function columnForField(spec: TabSpec, field: FieldSpec, index: HeaderIndex): number | undefined {
+  let occurrence = 0
+  for (const candidate of spec.fields) {
+    if (candidate === field) break
+    if (candidate.header === field.header) occurrence++
+  }
+  return index[HEADER_OCCURRENCES][field.header]?.[occurrence]
 }
 
 export function validateHeaders(
@@ -22,7 +36,12 @@ export function validateHeaders(
   headerRow: readonly CellValue[] = [],
 ): HeaderValidationResult {
   const index = indexHeaders(headerRow)
-  const missingColumns = spec.fields.map((f) => f.header).filter((h) => !(h in index))
+  const seen: Record<string, number> = {}
+  const missingColumns = spec.fields.filter((field) => {
+    const occurrence = seen[field.header] ?? 0
+    seen[field.header] = occurrence + 1
+    return (index[HEADER_OCCURRENCES][field.header]?.length ?? 0) <= occurrence
+  }).map((field) => field.header)
   return { ok: missingColumns.length === 0, tab: spec.name, missingColumns }
 }
 
@@ -104,6 +123,8 @@ function readField(field: FieldSpec, raw: CellValue | undefined): unknown {
       return toBoolean(raw)
     case 'layovers':
       return parseLayovers(raw)
+    case 'flightLegCell':
+      return toText(raw)
     case 'string':
       return toText(raw)
   }
@@ -117,9 +138,60 @@ function writeField(field: FieldSpec, value: unknown): CellValue {
       return value === true
     case 'layovers':
       return serializeLayovers((value as Layover[]) ?? [])
+    case 'flightLegCell':
+      return value === undefined || value === null ? '' : String(value)
     case 'string':
       return value === undefined || value === null ? '' : String(value)
   }
+}
+
+function emptyFlightLeg(): FlightLeg {
+  return {
+    airlineFlight: '',
+    departAirport: '',
+    arriveAirport: '',
+    departTime: '',
+    arriveTime: '',
+  }
+}
+
+function setFlightLegCell(
+  out: Record<string, unknown>,
+  column: FlightLegColumn,
+  value: unknown,
+): void {
+  const key = column.direction === 'departure' ? 'departureLegs' : 'returnLegs'
+  const legs = (out[key] as FlightLeg[] | undefined) ?? []
+  while (legs.length <= column.index) legs.push(emptyFlightLeg())
+
+  const text = typeof value === 'string' ? value : ''
+  if (column.field === 'layoverLength') {
+    legs[column.index].layoverLength = text || undefined
+  } else {
+    legs[column.index][column.field] = text
+  }
+  out[key] = legs
+}
+
+function trimEmptyTrailingLegs(legs: FlightLeg[] | undefined): FlightLeg[] | undefined {
+  if (!legs) return undefined
+  while (
+    legs.length > 0 &&
+    Object.values(legs[legs.length - 1]).every((value) => !String(value ?? '').trim())
+  ) {
+    legs.pop()
+  }
+  return legs.length > 0 ? legs : undefined
+}
+
+function fieldValue(item: Partial<Record<string, unknown>>, field: FieldSpec): unknown {
+  if (!field.flightLeg) return item[field.key]
+  const key = field.flightLeg.direction === 'departure' ? 'departureLegs' : 'returnLegs'
+  const legs = item[key]
+  if (!Array.isArray(legs)) return undefined
+  const leg: unknown = legs[field.flightLeg.index]
+  if (!leg || typeof leg !== 'object') return undefined
+  return (leg as Partial<FlightLeg>)[field.flightLeg.field]
 }
 
 /**
@@ -134,8 +206,23 @@ export function fromRow(
   if (isRowBlank(row)) return null
   const out: Record<string, unknown> = { tab: spec.name }
   for (const field of spec.fields) {
-    const column = index[field.header]
-    out[field.key] = readField(field, column === undefined ? undefined : row[column])
+    const column = columnForField(spec, field, index)
+    const value = readField(field, column === undefined ? undefined : row[column])
+    if (field.flightLeg) setFlightLegCell(out, field.flightLeg, value)
+    else out[field.key] = value
+  }
+  if (spec.name === 'Flights') {
+    const departureLegs = trimEmptyTrailingLegs(out.departureLegs as FlightLeg[] | undefined)
+    const returnLegs = trimEmptyTrailingLegs(out.returnLegs as FlightLeg[] | undefined)
+    const firstDeparture = departureLegs?.[0]
+    out.departureLegs = departureLegs
+    out.returnLegs = returnLegs
+    out.airlineFlight = firstDeparture?.airlineFlight ?? ''
+    out.departAirport = firstDeparture?.departAirport || undefined
+    out.arriveAirport = firstDeparture?.arriveAirport || undefined
+    out.departTime = firstDeparture?.departTime || undefined
+    out.arriveTime = firstDeparture?.arriveTime || undefined
+    out.layovers = []
   }
   out.rowId = typeof out.rowId === 'string' ? out.rowId : ''
   return out as TripItem
@@ -150,9 +237,9 @@ export function toRow(
 ): CellValue[] {
   const cells: CellValue[] = new Array(width).fill('')
   for (const field of spec.fields) {
-    const column = index[field.header]
+    const column = columnForField(spec, field, index)
     if (column === undefined || column >= width) continue
-    cells[column] = writeField(field, item[field.key])
+    cells[column] = writeField(field, fieldValue(item, field))
   }
   return cells
 }
@@ -172,10 +259,10 @@ export function changedCells(
 ): CellWrite[] {
   const writes: CellWrite[] = []
   for (const field of spec.fields) {
-    const column = index[field.header]
+    const column = columnForField(spec, field, index)
     if (column === undefined) continue
-    const next = writeField(field, after[field.key])
-    const prev = writeField(field, before[field.key])
+    const next = writeField(field, fieldValue(after, field))
+    const prev = writeField(field, fieldValue(before, field))
     if (next === prev) continue
     writes.push({ a1: `${columnLetter(column)}${rowNumber}`, value: next })
   }

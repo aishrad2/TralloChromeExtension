@@ -13,7 +13,18 @@ import { META_TAB } from '../core/types/tabs'
 
 const DEEP_GREEN = { red: 0.173, green: 0.29, blue: 0.2 }
 const WHITE = { red: 1, green: 1, blue: 1 }
-const WIDE_HEADERS = new Set(['Notes', 'Note', 'Address', 'URL', 'Airline & Flight #'])
+const WIDE_HEADERS = new Set([
+  'Notes',
+  'Note',
+  'Address',
+  'URL',
+  'Departing Flight 1: Airline & Flight #',
+  'Departing Flight 2: Airline & Flight #',
+  'Departing Flight 3: Airline & Flight #',
+  'Returning Flight 1: Airline & Flight #',
+  'Returning Flight 2: Airline & Flight #',
+  'Returning Flight 3: Airline & Flight #',
+])
 const DATA_ROWS = 500
 
 export const TEMPLATE_TITLE = 'Trallo Trip Template'

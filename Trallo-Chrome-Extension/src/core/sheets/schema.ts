@@ -1,4 +1,5 @@
 import { NOTE_CATEGORIES, EXPENSE_TYPES } from '../types/items'
+import type { FlightLeg } from '../types/items'
 import { TAB_NAMES, type TabName } from '../types/tabs'
 
 /**
@@ -14,12 +15,20 @@ import { TAB_NAMES, type TabName } from '../types/tabs'
  * The ID column matters most: it was the one tab with no stable row identity.
  */
 
-export type FieldKind = 'string' | 'number' | 'boolean' | 'layovers'
+export type FlightLegDirection = 'departure' | 'return'
+export type FlightLegColumn = {
+  direction: FlightLegDirection
+  index: number
+  field: keyof FlightLeg
+}
+
+export type FieldKind = 'string' | 'number' | 'boolean' | 'layovers' | 'flightLegCell'
 
 export type FieldSpec = {
   header: string
   key: string
   kind: FieldKind
+  flightLeg?: FlightLegColumn
 }
 
 export type ValidationSpec = {
@@ -39,6 +48,31 @@ export type TabSpec = {
 
 const s = (header: string, key: string): FieldSpec => ({ header, key, kind: 'string' })
 const n = (header: string, key: string): FieldSpec => ({ header, key, kind: 'number' })
+const legField = (
+  header: string,
+  direction: FlightLegDirection,
+  index: number,
+  field: keyof FlightLeg,
+): FieldSpec => ({
+  header,
+  key: `${direction}Leg${index + 1}${field}`,
+  kind: 'flightLegCell',
+  flightLeg: { direction, index, field },
+})
+
+function flightLegFields(direction: FlightLegDirection, label: string): FieldSpec[] {
+  return [0, 1, 2].flatMap((index) => {
+    const prefix = `${label} Flight ${index + 1}`
+    return [
+      legField(`${prefix}: Airline & Flight #`, direction, index, 'airlineFlight'),
+      legField('Departing Airport', direction, index, 'departAirport'),
+      legField('Arriving Airport', direction, index, 'arriveAirport'),
+      legField('Departure Date & Time (Local)', direction, index, 'departTime'),
+      legField('Arrival Date & Time (Local)', direction, index, 'arriveTime'),
+      legField('Layover Length', direction, index, 'layoverLength'),
+    ]
+  })
+}
 
 export const TAB_SPECS: Record<TabName, TabSpec> = {
   Flights: {
@@ -47,13 +81,9 @@ export const TAB_SPECS: Record<TabName, TabSpec> = {
     fields: [
       s('ID', 'rowId'),
       s('URL', 'link'),
-      s('Airline & Flight #', 'airlineFlight'),
       n('Cost ($)', 'cost'),
-      s('Departing Airport', 'departAirport'),
-      s('Arriving Airport', 'arriveAirport'),
-      { header: 'Layovers', key: 'layovers', kind: 'layovers' },
-      s('Departure Date & Time (Local)', 'departTime'),
-      s('Arrival Date & Time (Local)', 'arriveTime'),
+      ...flightLegFields('departure', 'Departing'),
+      ...flightLegFields('return', 'Returning'),
       s('Notes', 'notes'),
     ],
   },
@@ -138,8 +168,10 @@ export const BUDGET_BLOCK = {
   remainingFormula: '=H1-J1',
 } as const
 
-/** Widest column letter Trallo ever reads from a data tab. */
-export const READ_WIDTH = 'Z'
+/** Reads through the widest managed tab plus its two template buffer columns. */
+export const READ_WIDTH = columnLetter(
+  Math.max(...ALL_TAB_SPECS.map((spec) => spec.fields.length + 2)) - 1,
+)
 
 export function columnLetter(index0: number): string {
   let n0 = index0

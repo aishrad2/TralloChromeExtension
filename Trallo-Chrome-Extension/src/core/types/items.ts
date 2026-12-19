@@ -27,16 +27,27 @@ export type Layover = {
   departTime?: string
 }
 
+export type FlightLeg = {
+  airlineFlight: string
+  departAirport: string
+  arriveAirport: string
+  departTime: string
+  arriveTime: string
+  layoverLength?: string
+}
+
 export type FlightItem = TripItemBase & {
   tab: 'Flights'
   airlineFlight: string
   cost?: number
   departAirport?: string
   arriveAirport?: string
-  /** Structured in the app, serialised into the template's single Layovers cell. */
+  /** Legacy field retained for older in-memory flight records. */
   layovers: Layover[]
   departTime?: string
   arriveTime?: string
+  departureLegs?: FlightLeg[]
+  returnLegs?: FlightLeg[]
   notes?: string
 }
 

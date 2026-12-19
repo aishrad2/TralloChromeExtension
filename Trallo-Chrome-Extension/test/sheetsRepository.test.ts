@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { SheetsTripRepository } from '../src/services/SheetsTripRepository'
 import type { GoogleApiClient } from '../src/services/GoogleApiClient'
 import type { Trip } from '../src/core/types/trip'
+import { indexHeaders, toRow } from '../src/core/sheets/mappers'
+import { READ_WIDTH, TAB_SPECS } from '../src/core/sheets/schema'
+import type { FlightLeg } from '../src/core/types/items'
 
 type Call = { url: string; options: { method?: string; query?: unknown; body?: unknown } }
 
@@ -26,24 +29,48 @@ const TRIP: Trip = {
  * The Flights tab as a person might leave it: an extra column of their own in
  * the middle, and the rows sorted so positions no longer match insert order.
  */
+const MANAGED_FLIGHT_HEADERS = TAB_SPECS.Flights.fields.map((field) => field.header)
 const FLIGHT_HEADERS = [
-  'ID',
-  'URL',
-  'Airline & Flight #',
-  'Cost ($)',
+  ...MANAGED_FLIGHT_HEADERS.slice(0, 3),
   'Who booked it',
-  'Departing Airport',
-  'Arriving Airport',
-  'Layovers',
-  'Departure Date & Time (Local)',
-  'Arrival Date & Time (Local)',
-  'Notes',
+  ...MANAGED_FLIGHT_HEADERS.slice(3),
 ]
+
+const leg = (airlineFlight: string, patch: Partial<FlightLeg> = {}): FlightLeg => ({
+  airlineFlight,
+  departAirport: '',
+  arriveAirport: '',
+  departTime: '',
+  arriveTime: '',
+  ...patch,
+})
+
+function flightRow(item: Record<string, unknown>, bookedBy = '') {
+  const row = toRow(
+    TAB_SPECS.Flights,
+    item,
+    indexHeaders(MANAGED_FLIGHT_HEADERS),
+    MANAGED_FLIGHT_HEADERS.length,
+  )
+  return [...row.slice(0, 3), bookedBy, ...row.slice(3)]
+}
 
 const FLIGHT_ROWS = [
   FLIGHT_HEADERS,
-  ['fl_zzz', '', 'JL 002', 980, 'Sam', 'SFO', 'HND', '', '', '', ''],
-  ['fl_aaa', '', 'ANA NH 007', 1284, 'Alexis', 'SFO', 'HND', 'NRT 10:30 → 12:45', '', '', 'Window'],
+  flightRow(
+    { rowId: 'fl_zzz', cost: 980, departureLegs: [leg('JL 002', { departAirport: 'SFO', arriveAirport: 'HND' })] },
+    'Sam',
+  ),
+  flightRow(
+    {
+      rowId: 'fl_aaa',
+      cost: 1284,
+      departureLegs: [leg('ANA NH 007', { departAirport: 'SFO', arriveAirport: 'HND' })],
+      returnLegs: [leg('JL 002')],
+      notes: 'Window',
+    },
+    'Alexis',
+  ),
 ]
 
 class FakeApi {
@@ -97,9 +124,8 @@ describe('updating a row by id', () => {
       data: { range: string; values: unknown[][] }[]
     }
     expect(body.valueInputOption).toBe('RAW')
-    // fl_aaa is the second data row, so row 3; Cost ($) sits in column D even
-    // though a column of the user's own comes right after it.
-    expect(body.data).toEqual([{ range: "'Flights'!D3", values: [[1100]] }])
+    // fl_aaa is the second data row, so row 3; Cost ($) stays in column C.
+    expect(body.data).toEqual([{ range: "'Flights'!C3", values: [[1100]] }])
   })
 
   it('keeps fields it was not asked to change', async () => {
@@ -130,17 +156,24 @@ describe('deleting a row by id', () => {
 })
 
 describe('reading a tab', () => {
+  it('reads the full Flights header row past column Z', async () => {
+    await repo.validateHeaders(TRIP.id)
+    const request = api.calls.find((call) => call.url.includes('/values:batchGet'))
+    const ranges = (request?.options.query as { ranges: string[] }).ranges
+    expect(READ_WIDTH).toBe('AP')
+    expect(ranges).toContain(`'Flights'!A1:${READ_WIDTH}1`)
+  })
+
   it('parses rows through the header row, extra columns and all', async () => {
     const flights = await repo.readTab(TRIP.id, 'Flights')
     expect(flights.map((f) => f.rowId)).toEqual(['fl_zzz', 'fl_aaa'])
     expect(flights[1].cost).toBe(1284)
-    expect(flights[1].layovers).toEqual([
-      { airport: 'NRT', arriveTime: '10:30', departTime: '12:45' },
-    ])
+    expect(flights[1].departureLegs?.[0].airlineFlight).toBe('ANA NH 007')
+    expect(flights[1].returnLegs?.[0].airlineFlight).toBe('JL 002')
   })
 
   it('gives a hand-typed row an id and writes that id back', async () => {
-    api.flightRows.push(['', '', 'Hand-typed', '', '', '', '', '', '', '', ''])
+    api.flightRows.push(flightRow({ departureLegs: [leg('Hand-typed')] }))
 
     const flights = await repo.readTab(TRIP.id, 'Flights')
     const added = flights.find((f) => f.airlineFlight === 'Hand-typed')!
@@ -153,7 +186,7 @@ describe('reading a tab', () => {
   })
 
   it('ignores blank spacer rows', async () => {
-    api.flightRows.push(['', '', '', '', '', '', '', '', '', '', ''])
+    api.flightRows.push(new Array(FLIGHT_HEADERS.length).fill(''))
     const flights = await repo.readTab(TRIP.id, 'Flights')
     expect(flights).toHaveLength(2)
   })
@@ -166,6 +199,7 @@ describe('appending a row', () => {
       airlineFlight: 'UA 837',
       cost: 1050,
       layovers: [],
+      departureLegs: [leg('UA 837')],
     })
 
     const insertBody = api.lastBody(':batchUpdate') as {
@@ -193,10 +227,11 @@ describe('appending a row', () => {
     expect(writeCall?.url).toContain(encodeURIComponent("'Flights'!A2"))
     const body = writeCall?.options.body as { values: unknown[][] }
     const row = body.values[0]
-    expect(row[0]).toBe(saved.rowId)
-    expect(row[2]).toBe('UA 837')
-    expect(row[3]).toBe(1050)
-    expect(row[4]).toBe('') // "Who booked it" is not Trallo's to fill
+    const headerIndex = indexHeaders(FLIGHT_HEADERS)
+    expect(row[headerIndex.ID]).toBe(saved.rowId)
+    expect(row[headerIndex['Departing Flight 1: Airline & Flight #']]).toBe('UA 837')
+    expect(row[headerIndex['Cost ($)']]).toBe(1050)
+    expect(row[headerIndex['Who booked it']]).toBe('')
     expect(row).toHaveLength(FLIGHT_HEADERS.length)
   })
 

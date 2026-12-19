@@ -1,20 +1,23 @@
 import { useState } from 'react'
 import { formatDateTime } from '../../core/dates'
 import { money, parseAmount } from '../../core/format'
-import type { FlightItem, Layover } from '../../core/types/items'
+import type { FlightItem, FlightLeg, Layover } from '../../core/types/items'
 import { useTrip } from '../../state/useTrip'
 import { GhostButton, LinkButton, PrimaryButton, IconButton } from '../components/Buttons'
 import { Badge } from '../components/Cards'
 import { Field, FormRow, TextArea, TextInput } from '../components/Form'
 import { SavedList, SavedRow } from '../components/SavedList'
-import { ClockIcon, CloseIcon, DollarIcon, LinkIcon, PlusIcon, SaveIcon, UndoIcon } from '../components/icons'
+import { CloseIcon, DollarIcon, LinkIcon, PlusIcon, SaveIcon, UndoIcon } from '../components/icons'
 import { useCurrentTabUrl, useDirtyForm } from '../hooks'
 import { ModuleShell, UseCurrentUrl } from './ModuleShell'
 
+const MAX_FLIGHT_LEGS = 3
+
 type FlightForm = {
   link: string
-  airlineFlight: string
   cost: string
+  departureLegs: FlightLeg[]
+  returnLegs: FlightLeg[]
   departAirport: string
   arriveAirport: string
   layovers: Layover[]
@@ -23,23 +26,42 @@ type FlightForm = {
   notes: string
 }
 
-const BLANK: FlightForm = {
-  link: '',
+const blankLeg = (): FlightLeg => ({
   airlineFlight: '',
+  departAirport: '',
+  arriveAirport: '',
+  departTime: '',
+  arriveTime: '',
+})
+
+const blankForm = (): FlightForm => ({
+  link: '',
   cost: '',
+  departureLegs: [blankLeg()],
+  returnLegs: [blankLeg()],
   departAirport: '',
   arriveAirport: '',
   layovers: [],
   departTime: '',
   arriveTime: '',
   notes: '',
-}
+})
 
 function fromItem(item: FlightItem): FlightForm {
   return {
     link: item.link ?? '',
-    airlineFlight: item.airlineFlight ?? '',
     cost: item.cost === undefined ? '' : String(item.cost),
+    departureLegs: item.departureLegs?.length
+      ? item.departureLegs
+      : [{
+          ...blankLeg(),
+          airlineFlight: item.airlineFlight ?? '',
+          departAirport: item.departAirport ?? '',
+          arriveAirport: item.arriveAirport ?? '',
+          departTime: item.departTime ?? '',
+          arriveTime: item.arriveTime ?? '',
+        }],
+    returnLegs: item.returnLegs ?? [],
     departAirport: item.departAirport ?? '',
     arriveAirport: item.arriveAirport ?? '',
     layovers: item.layovers ?? [],
@@ -49,11 +71,121 @@ function fromItem(item: FlightItem): FlightForm {
   }
 }
 
+function stopLabel(flight: FlightItem): string {
+  const stops = flight.departureLegs?.length
+    ? flight.departureLegs.length - 1
+    : flight.layovers.length
+  return stops === 0 ? 'Nonstop' : `${stops} stop${stops === 1 ? '' : 's'}`
+}
+
+function FlightLegFields({
+  direction,
+  legs,
+  touched,
+  onChange,
+}: {
+  direction: string
+  legs: FlightLeg[]
+  touched: boolean
+  onChange: (legs: FlightLeg[]) => void
+}) {
+  const updateLeg = (index: number, patch: Partial<FlightLeg>) =>
+    onChange(legs.map((leg, i) => (i === index ? { ...leg, ...patch } : leg)))
+
+  return (
+    <>
+      {legs.map((leg, index) => {
+        const id = `${direction.toLowerCase()}-leg-${index + 1}`
+        const flightError = leg.airlineFlight.trim() ? undefined : 'Add the airline and flight number.'
+        return (
+          <div className="flight-leg" key={id}>
+            <div className="section__label">Leg {index + 1}</div>
+            {index > 0 ? (
+              <Field label={`Layover Length before Leg ${index + 1}`} htmlFor={`${id}-layover`}>
+                <TextInput
+                  id={`${id}-layover`}
+                  value={legs[index - 1].layoverLength ?? ''}
+                  onChange={(v) => updateLeg(index - 1, { layoverLength: v })}
+                  placeholder="e.g. 1h 30m"
+                />
+              </Field>
+            ) : null}
+            <Field
+              label={`Leg ${index + 1}: Airline & Flight #`}
+              htmlFor={`${id}-flight`}
+              error={touched ? flightError : undefined}
+            >
+              <TextInput
+                id={`${id}-flight`}
+                value={leg.airlineFlight}
+                onChange={(v) => updateLeg(index, { airlineFlight: v })}
+                placeholder="ANA NH 007"
+                invalid={touched && !!flightError}
+              />
+            </Field>
+            <FormRow>
+              <Field label="Departing Airport" htmlFor={`${id}-from`}>
+                <TextInput
+                  id={`${id}-from`}
+                  value={leg.departAirport}
+                  onChange={(v) => updateLeg(index, { departAirport: v })}
+                  placeholder="SFO – San Francisco"
+                />
+              </Field>
+              <Field label="Arriving Airport" htmlFor={`${id}-to`}>
+                <TextInput
+                  id={`${id}-to`}
+                  value={leg.arriveAirport}
+                  onChange={(v) => updateLeg(index, { arriveAirport: v })}
+                  placeholder="HND – Tokyo Haneda"
+                />
+              </Field>
+            </FormRow>
+            <FormRow>
+              <Field label="Departing Date & Time (Local)" htmlFor={`${id}-depart`}>
+                <TextInput
+                  id={`${id}-depart`}
+                  type="datetime-local"
+                  value={leg.departTime}
+                  onChange={(v) => updateLeg(index, { departTime: v })}
+                />
+              </Field>
+              <Field label="Arrival Date & Time (Local)" htmlFor={`${id}-arrive`}>
+                <TextInput
+                  id={`${id}-arrive`}
+                  type="datetime-local"
+                  value={leg.arriveTime}
+                  onChange={(v) => updateLeg(index, { arriveTime: v })}
+                />
+              </Field>
+            </FormRow>
+            {index > 0 ? (
+              <IconButton
+                label={`Remove ${direction.toLowerCase()} leg ${index + 1}`}
+                danger
+                onClick={() => onChange(legs.filter((_, i) => i !== index))}
+              >
+                <CloseIcon size={14} />
+              </IconButton>
+            ) : null}
+          </div>
+        )
+      })}
+      {legs.length < MAX_FLIGHT_LEGS ? (
+        <LinkButton onClick={() => onChange([...legs, blankLeg()])}>
+          <PlusIcon size={12} /> Add another leg
+        </LinkButton>
+      ) : null}
+    </>
+  )
+}
+
 export function FlightsScreen() {
   const { state, actions, items, activeTrip } = useTrip()
   const [editingId, setEditingId] = useState<string>()
-  const [baseline, setBaseline] = useState<FlightForm>(BLANK)
-  const [form, setForm] = useState<FlightForm>(BLANK)
+  const [baseline, setBaseline] = useState<FlightForm>(blankForm)
+  const [form, setForm] = useState<FlightForm>(blankForm)
+  const [returningEnabled, setReturningEnabled] = useState(true)
   const [touched, setTouched] = useState(false)
   const currentUrl = useCurrentTabUrl()
 
@@ -63,9 +195,11 @@ export function FlightsScreen() {
     setForm((f) => ({ ...f, [key]: value }))
 
   const reset = () => {
-    setForm(BLANK)
-    setBaseline(BLANK)
+    const blank = blankForm()
+    setForm(blank)
+    setBaseline(blankForm())
     setEditingId(undefined)
+    setReturningEnabled(true)
     setTouched(false)
   }
 
@@ -74,24 +208,29 @@ export function FlightsScreen() {
     setForm(next)
     setBaseline(next)
     setEditingId(item.rowId)
+    setReturningEnabled(next.returnLegs.length > 0)
     setTouched(false)
   }
 
-  const nameError = form.airlineFlight.trim() ? undefined : 'Add the airline and flight number.'
+  const invalidLegs = (legs: FlightLeg[]) =>
+    legs.length > MAX_FLIGHT_LEGS || legs.some((leg) => !leg.airlineFlight.trim())
 
   const save = () => {
     setTouched(true)
-    if (nameError) return
+    if (invalidLegs(form.departureLegs) || (returningEnabled && invalidLegs(form.returnLegs))) return
+    const first = form.departureLegs[0] ?? blankLeg()
     const payload = {
       tab: 'Flights' as const,
       link: form.link.trim() || undefined,
-      airlineFlight: form.airlineFlight.trim(),
+      airlineFlight: first.airlineFlight.trim(),
       cost: parseAmount(form.cost),
-      departAirport: form.departAirport.trim() || undefined,
-      arriveAirport: form.arriveAirport.trim() || undefined,
-      layovers: form.layovers.filter((l) => l.airport.trim()),
-      departTime: form.departTime || undefined,
-      arriveTime: form.arriveTime || undefined,
+      departAirport: first.departAirport.trim() || undefined,
+      arriveAirport: first.arriveAirport.trim() || undefined,
+      layovers: form.layovers,
+      departTime: first.departTime || undefined,
+      arriveTime: first.arriveTime || undefined,
+      departureLegs: form.departureLegs,
+      returnLegs: returningEnabled ? form.returnLegs : [],
       notes: form.notes.trim() || undefined,
     }
     const done = editingId
@@ -99,12 +238,6 @@ export function FlightsScreen() {
       : actions.addItem(payload)
     void done.then(reset)
   }
-
-  const updateLayover = (index: number, patch: Partial<Layover>) =>
-    set(
-      'layovers',
-      form.layovers.map((l, i) => (i === index ? { ...l, ...patch } : l)),
-    )
 
   return (
     <ModuleShell
@@ -117,13 +250,17 @@ export function FlightsScreen() {
               title={flight.airlineFlight || 'Untitled flight'}
               badges={[
                 flight.cost !== undefined ? money(flight.cost, activeTrip?.currency) : '',
-                flight.layovers.length === 0 ? 'Nonstop' : `${flight.layovers.length} stop`,
+                stopLabel(flight),
+                flight.returnLegs?.length ? 'Round trip' : '',
               ].filter(Boolean)}
               lines={[
                 [flight.departAirport, flight.arriveAirport].filter(Boolean).join(' → '),
                 [formatDateTime(flight.departTime), formatDateTime(flight.arriveTime)]
                   .filter(Boolean)
                   .join('  →  '),
+                flight.returnLegs?.length
+                  ? `Return: ${flight.returnLegs.map((leg) => leg.airlineFlight).filter(Boolean).join(' → ')}`
+                  : '',
                 flight.notes,
               ]}
               link={flight.link}
@@ -134,44 +271,10 @@ export function FlightsScreen() {
         </SavedList>
       }
     >
-      {editingId ? (
-        <Badge tone="green">Editing a saved flight</Badge>
-      ) : null}
-
-      <Field
-        label="URL"
-        htmlFor="flight-url"
-        action={
-          currentUrl.available ? (
-            <UseCurrentUrl onPick={() => void currentUrl.fetch().then((u) => u && set('link', u))} />
-          ) : undefined
-        }
-      >
-        <TextInput
-          id="flight-url"
-          type="url"
-          value={form.link}
-          onChange={(v) => set('link', v)}
-          placeholder="https://www.google.com/travel/flights…"
-          icon={<LinkIcon size={14} />}
-        />
-      </Field>
+      {editingId ? <Badge tone="green">Editing a saved flight</Badge> : null}
 
       <FormRow>
-        <Field
-          label="Airline & Flight #"
-          htmlFor="flight-number"
-          error={touched ? nameError : undefined}
-        >
-          <TextInput
-            id="flight-number"
-            value={form.airlineFlight}
-            onChange={(v) => set('airlineFlight', v)}
-            placeholder="ANA NH 007"
-            invalid={touched && !!nameError}
-          />
-        </Field>
-        <Field label="Cost ($)" htmlFor="flight-cost">
+        <Field label="Total Price ($)" htmlFor="flight-cost">
           <TextInput
             id="flight-cost"
             value={form.cost}
@@ -181,107 +284,65 @@ export function FlightsScreen() {
             icon={<DollarIcon size={14} />}
           />
         </Field>
-      </FormRow>
-
-      <FormRow>
-        <Field label="Departing Airport" htmlFor="flight-from">
+        <Field
+          label="URL"
+          htmlFor="flight-url"
+          action={
+            currentUrl.available ? (
+              <UseCurrentUrl onPick={() => void currentUrl.fetch().then((u) => u && set('link', u))} />
+            ) : undefined
+          }
+        >
           <TextInput
-            id="flight-from"
-            value={form.departAirport}
-            onChange={(v) => set('departAirport', v)}
-            placeholder="SFO – San Francisco"
+            id="flight-url"
+            type="url"
+            value={form.link}
+            onChange={(v) => set('link', v)}
+            placeholder="https://www.google.com/travel/flights…"
+            icon={<LinkIcon size={14} />}
           />
         </Field>
-        <Field label="Arriving Airport" htmlFor="flight-to">
-          <TextInput
-            id="flight-to"
-            value={form.arriveAirport}
-            onChange={(v) => set('arriveAirport', v)}
-            placeholder="HND – Tokyo Haneda"
-          />
-        </Field>
       </FormRow>
 
-      <Field
-        label="Layovers"
-        action={
-          <LinkButton
-            onClick={() => set('layovers', [...form.layovers, { airport: '' }])}
-          >
-            + Add Layover
-          </LinkButton>
-        }
-      >
-        {form.layovers.length === 0 ? (
-          <div className="nonstop">
-            <div className="nonstop__top">
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <ClockIcon size={14} />
-                Direct flight (no layover)
-              </span>
-              <Badge tone="green">NONSTOP</Badge>
-            </div>
-            <span className="nonstop__hint">
-              Use “+ Add Layover” above if this connects through another hub.
-            </span>
-          </div>
-        ) : (
-          <div className="savedlist">
-            {form.layovers.map((layover, i) => (
-              <div className="layover" key={i}>
-                <TextInput
-                  value={layover.airport}
-                  onChange={(v) => updateLayover(i, { airport: v })}
-                  placeholder="NRT"
-                />
-                <TextInput
-                  value={layover.arriveTime ?? ''}
-                  onChange={(v) => updateLayover(i, { arriveTime: v })}
-                  placeholder="Arrive 10:30"
-                />
-                <TextInput
-                  value={layover.departTime ?? ''}
-                  onChange={(v) => updateLayover(i, { departTime: v })}
-                  placeholder="Depart 12:45"
-                />
-                <IconButton
-                  label={`Remove layover ${i + 1}`}
-                  danger
-                  onClick={() => set('layovers', form.layovers.filter((_, j) => j !== i))}
-                >
-                  <CloseIcon size={14} />
-                </IconButton>
-              </div>
-            ))}
-          </div>
-        )}
-      </Field>
+      <div className="section__label">Departure Flight</div>
+      <FlightLegFields
+        direction="Departure"
+        legs={form.departureLegs}
+        touched={touched}
+        onChange={(legs) => set('departureLegs', legs)}
+      />
 
-      <Field
-        label="Departure Date & Time (Local)"
-        htmlFor="flight-depart"
-        hint="Local time at the departing airport."
-      >
-        <TextInput
-          id="flight-depart"
-          type="datetime-local"
-          value={form.departTime}
-          onChange={(v) => set('departTime', v)}
-        />
-      </Field>
-
-      <Field
-        label="Arrival Date & Time (Local)"
-        htmlFor="flight-arrive"
-        hint="Local time at the arriving airport."
-      >
-        <TextInput
-          id="flight-arrive"
-          type="datetime-local"
-          value={form.arriveTime}
-          onChange={(v) => set('arriveTime', v)}
-        />
-      </Field>
+      {returningEnabled ? (
+        <>
+          <div className="section__label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+            Returning Flight
+            <IconButton
+              label="Close returning flight section"
+              onClick={() => {
+                setReturningEnabled(false)
+                set('returnLegs', [])
+              }}
+            >
+              <CloseIcon size={14} />
+            </IconButton>
+          </div>
+          <FlightLegFields
+            direction="Return"
+            legs={form.returnLegs}
+            touched={touched}
+            onChange={(legs) => set('returnLegs', legs)}
+          />
+        </>
+      ) : (
+        <LinkButton
+          onClick={() => {
+            setReturningEnabled(true)
+            set('returnLegs', [blankLeg()])
+          }}
+        >
+          <PlusIcon size={12} /> Add returning flight
+        </LinkButton>
+      )}
 
       <Field label="Notes" htmlFor="flight-notes">
         <TextArea
