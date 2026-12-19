@@ -190,7 +190,7 @@ export function HotelsScreen() {
         </Field>
       </FormRow>
 
-      <FormRow columns={3}>
+      <FormRow columns={2}>
         <Field label="Price / Night" htmlFor="hotel-price">
           <TextInput
             id="hotel-price"
