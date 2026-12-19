@@ -69,7 +69,6 @@ export const TAB_SPECS: Record<TabName, TabSpec> = {
       s('Check-out Date', 'checkOut'),
       n('Price Per Night ($)', 'pricePerNight'),
       n('Beds', 'beds'),
-      n('Guests', 'guests'),
       s('Notes', 'notes'),
     ],
   },

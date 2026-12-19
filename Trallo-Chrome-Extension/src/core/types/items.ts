@@ -48,7 +48,6 @@ export type HotelItem = TripItemBase & {
   checkOut?: string
   pricePerNight?: number
   beds?: number
-  guests?: number
   notes?: string
 }
 

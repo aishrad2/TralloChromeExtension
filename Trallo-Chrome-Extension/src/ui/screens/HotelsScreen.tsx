@@ -19,7 +19,6 @@ type HotelForm = {
   checkOut: string
   pricePerNight: string
   beds: string
-  guests: string
   notes: string
 }
 
@@ -31,7 +30,6 @@ const BLANK: HotelForm = {
   checkOut: '',
   pricePerNight: '',
   beds: '',
-  guests: '',
   notes: '',
 }
 
@@ -44,7 +42,6 @@ function fromItem(item: HotelItem): HotelForm {
     checkOut: item.checkOut ?? '',
     pricePerNight: item.pricePerNight === undefined ? '' : String(item.pricePerNight),
     beds: item.beds === undefined ? '' : String(item.beds),
-    guests: item.guests === undefined ? '' : String(item.guests),
     notes: item.notes ?? '',
   }
 }
@@ -91,7 +88,6 @@ export function HotelsScreen() {
       checkOut: form.checkOut || undefined,
       pricePerNight: parseAmount(form.pricePerNight),
       beds: parseAmount(form.beds),
-      guests: parseAmount(form.guests),
       notes: form.notes.trim() || undefined,
     }
     const done = editingId
@@ -116,7 +112,6 @@ export function HotelsScreen() {
                   ? `${money(hotel.pricePerNight, activeTrip?.currency)}/night`
                   : '',
                 hotel.beds !== undefined ? plural(hotel.beds, 'bed') : '',
-                hotel.guests !== undefined ? plural(hotel.guests, 'guest') : '',
               ].filter(Boolean)}
               lines={[
                 hotel.address,
@@ -211,15 +206,6 @@ export function HotelsScreen() {
             id="hotel-beds"
             value={form.beds}
             onChange={(v) => set('beds', v)}
-            placeholder="1"
-            inputMode="numeric"
-          />
-        </Field>
-        <Field label="Guests" htmlFor="hotel-guests">
-          <TextInput
-            id="hotel-guests"
-            value={form.guests}
-            onChange={(v) => set('guests', v)}
             placeholder="1"
             inputMode="numeric"
           />

@@ -40,7 +40,7 @@ Behavior:
 - Parse only when the user clicks a button, and only that one listing. Do NOT parse all results or show a list of options in the side panel.
 - Parsing strategy, in order: (1) JSON-LD / schema.org structured data if present, (2) site-specific adapter using CSS selectors kept in one config object per site, (3) if both fail, open the form blank with the page URL filled in so the user can enter details manually.
 - Verify against real pages which fields each site actually exposes before assuming; do not invent structured data that isn't there.
-- The parse result is a ParsedListing (type, sourceSite, sourceUrl, capturedAt, fields, missingFields). Save it as a draft in chrome.storage.session and open the side panel to the pre-filled, editable form. Highlight fields that came back empty. Fields that can't be found (beds, guests, exact layover details) are optional.
+- The parse result is a ParsedListing (type, sourceSite, sourceUrl, capturedAt, fields, missingFields). Save it as a draft in chrome.storage.session and open the side panel to the pre-filled, editable form. Highlight fields that came back empty. Fields that can't be found (beds, exact layover details) are optional.
 - Opening the side panel from a content-script click needs a user gesture and may be unreliable; if it fails, set a badge on the extension icon and show the draft when the user opens the panel.
 - On Save, call TripManager.addItem() for the active trip, record addedBy (current user), sourceSite, sourceUrl, and capturedAt, then clear the draft.
 - Host permissions: request access to the supported sites only; [ADD LATER: decide between static host_permissions or optional permissions requested on first use].
