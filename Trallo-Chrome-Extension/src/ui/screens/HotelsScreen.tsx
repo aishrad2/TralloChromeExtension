@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatDay } from '../../core/dates'
+import { daysBetween, formatDay, parseISODate } from '../../core/dates'
 import { money, parseAmount, plural } from '../../core/format'
 import type { HotelItem } from '../../core/types/items'
 import { useTrip } from '../../state/useTrip'
@@ -74,11 +74,23 @@ export function HotelsScreen() {
     setTouched(false)
   }
 
-  const nameError = form.name.trim() ? undefined : 'Add the hotel or housing name.'
+  const linkError = form.link.trim() ? undefined : 'This field is required'
+  const nameError = form.name.trim() ? undefined : 'This field is required'
+  const priceError = form.pricePerNight.trim() ? undefined : 'This field is required'
+  const checkInDate = form.checkIn ? parseISODate(form.checkIn) : null
+  const checkOutDate = form.checkOut ? parseISODate(form.checkOut) : null
+  const checkInError = form.checkIn && !checkInDate ? 'Enter a valid date.' : undefined
+  const checkOutError = form.checkOut
+    ? !checkOutDate
+      ? 'Enter a valid date.'
+      : checkInDate && daysBetween(form.checkIn, form.checkOut) < 0
+        ? 'Check-out date cannot be before check-in date.'
+        : undefined
+    : undefined
 
   const save = () => {
     setTouched(true)
-    if (nameError) return
+    if (linkError || nameError || priceError || checkInError || checkOutError) return
     const payload = {
       tab: 'Hotels & Housing' as const,
       link: form.link.trim() || undefined,
@@ -133,6 +145,8 @@ export function HotelsScreen() {
       <Field
         label="URL"
         htmlFor="hotel-url"
+        required
+        error={touched ? linkError : undefined}
         action={
           currentUrl.available ? (
             <UseCurrentUrl onPick={() => void currentUrl.fetch().then((u) => u && set('link', u))} />
@@ -146,16 +160,24 @@ export function HotelsScreen() {
           onChange={(v) => set('link', v)}
           placeholder="https://www.expedia.com/…"
           icon={<LinkIcon size={14} />}
+          invalid={touched && !!linkError}
+          required
         />
       </Field>
 
-      <Field label="Hotel Name" htmlFor="hotel-name" error={touched ? nameError : undefined}>
+      <Field
+        label="Hotel Name"
+        htmlFor="hotel-name"
+        required
+        error={touched ? nameError : undefined}
+      >
         <TextInput
           id="hotel-name"
           value={form.name}
           onChange={(v) => set('name', v)}
           placeholder="UNPLAN Kagurazaka Boutique Hostel"
           invalid={touched && !!nameError}
+          required
         />
       </Field>
 
@@ -170,28 +192,43 @@ export function HotelsScreen() {
       </Field>
 
       <FormRow>
-        <Field label="Check-in Date" htmlFor="hotel-in">
+        <Field
+          label="Check-in Date"
+          htmlFor="hotel-in"
+          error={touched ? checkInError : undefined}
+        >
           <TextInput
             id="hotel-in"
             type="date"
             value={form.checkIn}
             onChange={(v) => set('checkIn', v)}
             icon={<CalendarIcon size={14} />}
+            invalid={touched && !!checkInError}
           />
         </Field>
-        <Field label="Check-out Date" htmlFor="hotel-out">
+        <Field
+          label="Check-out Date"
+          htmlFor="hotel-out"
+          error={touched ? checkOutError : undefined}
+        >
           <TextInput
             id="hotel-out"
             type="date"
             value={form.checkOut}
             onChange={(v) => set('checkOut', v)}
             icon={<CalendarIcon size={14} />}
+            invalid={touched && !!checkOutError}
           />
         </Field>
       </FormRow>
 
       <FormRow columns={2}>
-        <Field label="Price / Night" htmlFor="hotel-price">
+        <Field
+          label="Price / Night"
+          htmlFor="hotel-price"
+          required
+          error={touched ? priceError : undefined}
+        >
           <TextInput
             id="hotel-price"
             value={form.pricePerNight}
@@ -199,6 +236,8 @@ export function HotelsScreen() {
             placeholder="48"
             inputMode="decimal"
             icon={<DollarIcon size={14} />}
+            invalid={touched && !!priceError}
+            required
           />
         </Field>
         <Field label="Beds" htmlFor="hotel-beds">

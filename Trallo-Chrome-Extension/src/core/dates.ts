@@ -35,10 +35,33 @@ export function toISODate(d: Date): string {
 /** Returns null for anything that is not a well-formed YYYY-MM-DD. */
 export function parseISODate(value: string | undefined | null): Date | null {
   if (!value) return null
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim())
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim())
   if (!m) return null
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
-  return Number.isNaN(d.getTime()) ? null : d
+  const year = Number(m[1])
+  const month = Number(m[2])
+  const day = Number(m[3])
+  const d = new Date(0)
+  d.setFullYear(year, month - 1, day)
+  d.setHours(0, 0, 0, 0)
+  return d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === day ? d : null
+}
+
+/** Returns null unless the value is a valid local ISO date-time. */
+export function parseLocalDateTime(value: string | undefined | null): Date | null {
+  if (!value) return null
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(
+    value.trim(),
+  )
+  const date = parseISODate(m?.[1])
+  if (!m || !date) return null
+
+  const hour = Number(m[2])
+  const minute = Number(m[3])
+  const second = Number(m[4] ?? 0)
+  const millisecond = Number((m[5] ?? '').padEnd(3, '0'))
+  if (hour > 23 || minute > 59 || second > 59) return null
+  date.setHours(hour, minute, second, millisecond)
+  return date
 }
 
 /** Whole days from `from` to `to`; negative when `to` is earlier. */

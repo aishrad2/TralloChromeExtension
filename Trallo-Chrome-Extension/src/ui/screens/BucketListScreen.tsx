@@ -83,11 +83,12 @@ export function BucketListScreen() {
     setTouched(false)
   }
 
-  const nameError = form.name.trim() ? undefined : 'Give this place a name.'
+  const nameError = form.name.trim() ? undefined : 'This field is required'
+  const costError = form.cost.trim() ? undefined : 'This field is required'
 
   const save = () => {
     setTouched(true)
-    if (nameError) return
+    if (nameError || costError) return
     const payload = {
       tab: 'Bucket List' as const,
       link: form.link.trim() || undefined,
@@ -170,13 +171,19 @@ export function BucketListScreen() {
         />
       </Field>
 
-      <Field label="Name" htmlFor="bucket-name" error={touched ? nameError : undefined}>
+      <Field
+        label="Name"
+        htmlFor="bucket-name"
+        required
+        error={touched ? nameError : undefined}
+      >
         <TextInput
           id="bucket-name"
           value={form.name}
           onChange={(v) => set('name', v)}
           placeholder="teamLab Planets TOKYO"
           invalid={touched && !!nameError}
+          required
         />
       </Field>
 
@@ -200,7 +207,12 @@ export function BucketListScreen() {
             icon={<TagIcon size={14} />}
           />
         </Field>
-        <Field label="Cost ($)" htmlFor="bucket-cost">
+        <Field
+          label="Cost ($)"
+          htmlFor="bucket-cost"
+          required
+          error={touched ? costError : undefined}
+        >
           <TextInput
             id="bucket-cost"
             value={form.cost}
@@ -208,6 +220,8 @@ export function BucketListScreen() {
             placeholder="26"
             inputMode="decimal"
             icon={<DollarIcon size={14} />}
+            invalid={touched && !!costError}
+            required
           />
         </Field>
       </FormRow>

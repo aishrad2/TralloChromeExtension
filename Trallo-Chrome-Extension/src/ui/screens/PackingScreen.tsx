@@ -62,7 +62,7 @@ export function PackingScreen() {
     setTouched(false)
   }
 
-  const itemError = form.item.trim() ? undefined : 'Name the item.'
+  const itemError = form.item.trim() ? undefined : 'This field is required'
 
   const save = () => {
     setTouched(true)
@@ -124,7 +124,12 @@ export function PackingScreen() {
     >
       {editingId ? <Badge tone="green">Editing a saved item</Badge> : null}
 
-      <Field label="Item Name" htmlFor="pack-item" error={touched ? itemError : undefined}>
+      <Field
+        label="Item Name"
+        htmlFor="pack-item"
+        required
+        error={touched ? itemError : undefined}
+      >
         <TextInput
           id="pack-item"
           value={form.item}
@@ -132,6 +137,7 @@ export function PackingScreen() {
           placeholder="Camera"
           icon={<TagIcon size={14} />}
           invalid={touched && !!itemError}
+          required
         />
       </Field>
 

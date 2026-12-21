@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatDateTime } from '../../core/dates'
+import { formatDateTime, parseLocalDateTime } from '../../core/dates'
 import { money, parseAmount } from '../../core/format'
 import type { FlightItem, FlightLeg, Layover } from '../../core/types/items'
 import { useTrip } from '../../state/useTrip'
@@ -33,6 +33,21 @@ const blankLeg = (): FlightLeg => ({
   departTime: '',
   arriveTime: '',
 })
+
+function legDateErrors(leg: FlightLeg) {
+  const depart = leg.departTime ? parseLocalDateTime(leg.departTime) : null
+  const arrive = leg.arriveTime ? parseLocalDateTime(leg.arriveTime) : null
+  return {
+    depart:
+      leg.departTime && !depart ? 'Enter a valid date and time.' : undefined,
+    arrive:
+      leg.arriveTime && !arrive
+        ? 'Enter a valid date and time.'
+        : depart && arrive && arrive <= depart
+          ? 'Arrival must be after departure.'
+          : undefined,
+  }
+}
 
 const blankForm = (): FlightForm => ({
   link: '',
@@ -82,11 +97,13 @@ function FlightLegFields({
   direction,
   legs,
   touched,
+  requiredFirstLeg,
   onChange,
 }: {
   direction: string
   legs: FlightLeg[]
   touched: boolean
+  requiredFirstLeg: boolean
   onChange: (legs: FlightLeg[]) => void
 }) {
   const updateLeg = (index: number, patch: Partial<FlightLeg>) =>
@@ -96,7 +113,10 @@ function FlightLegFields({
     <>
       {legs.map((leg, index) => {
         const id = `${direction.toLowerCase()}-leg-${index + 1}`
-        const flightError = leg.airlineFlight.trim() ? undefined : 'Add the airline and flight number.'
+        const required = requiredFirstLeg && index === 0
+        const flightError =
+          required && !leg.airlineFlight.trim() ? 'This field is required' : undefined
+        const dateErrors = legDateErrors(leg)
         return (
           <div className="flight-leg" key={id}>
             <div className="section__label">Leg {index + 1}</div>
@@ -113,6 +133,7 @@ function FlightLegFields({
             <Field
               label={`Leg ${index + 1}: Airline & Flight #`}
               htmlFor={`${id}-flight`}
+              required={required}
               error={touched ? flightError : undefined}
             >
               <TextInput
@@ -121,6 +142,7 @@ function FlightLegFields({
                 onChange={(v) => updateLeg(index, { airlineFlight: v })}
                 placeholder="ANA NH 007"
                 invalid={touched && !!flightError}
+                required={required}
               />
             </Field>
             <FormRow>
@@ -142,20 +164,30 @@ function FlightLegFields({
               </Field>
             </FormRow>
             <FormRow>
-              <Field label="Departing Date & Time (Local)" htmlFor={`${id}-depart`}>
+              <Field
+                label="Departing Date & Time (Local)"
+                htmlFor={`${id}-depart`}
+                error={touched ? dateErrors.depart : undefined}
+              >
                 <TextInput
                   id={`${id}-depart`}
                   type="datetime-local"
                   value={leg.departTime}
                   onChange={(v) => updateLeg(index, { departTime: v })}
+                  invalid={touched && !!dateErrors.depart}
                 />
               </Field>
-              <Field label="Arrival Date & Time (Local)" htmlFor={`${id}-arrive`}>
+              <Field
+                label="Arrival Date & Time (Local)"
+                htmlFor={`${id}-arrive`}
+                error={touched ? dateErrors.arrive : undefined}
+              >
                 <TextInput
                   id={`${id}-arrive`}
                   type="datetime-local"
                   value={leg.arriveTime}
                   onChange={(v) => updateLeg(index, { arriveTime: v })}
+                  invalid={touched && !!dateErrors.arrive}
                 />
               </Field>
             </FormRow>
@@ -194,6 +226,9 @@ export function FlightsScreen() {
   const set = <K extends keyof FlightForm>(key: K, value: FlightForm[K]) =>
     setForm((f) => ({ ...f, [key]: value }))
 
+  const costError = form.cost.trim() ? undefined : 'This field is required'
+  const linkError = form.link.trim() ? undefined : 'This field is required'
+
   const reset = () => {
     const blank = blankForm()
     setForm(blank)
@@ -212,12 +247,21 @@ export function FlightsScreen() {
     setTouched(false)
   }
 
-  const invalidLegs = (legs: FlightLeg[]) =>
-    legs.length > MAX_FLIGHT_LEGS || legs.some((leg) => !leg.airlineFlight.trim())
-
   const save = () => {
     setTouched(true)
-    if (invalidLegs(form.departureLegs) || (returningEnabled && invalidLegs(form.returnLegs))) return
+    const legs = [...form.departureLegs, ...(returningEnabled ? form.returnLegs : [])]
+    const invalidDates = legs.some((leg) => {
+      const errors = legDateErrors(leg)
+      return !!errors.depart || !!errors.arrive
+    })
+    if (
+      costError ||
+      linkError ||
+      !form.departureLegs[0]?.airlineFlight.trim() ||
+      form.departureLegs.length > MAX_FLIGHT_LEGS ||
+      (returningEnabled && form.returnLegs.length > MAX_FLIGHT_LEGS) ||
+      invalidDates
+    ) return
     const first = form.departureLegs[0] ?? blankLeg()
     const payload = {
       tab: 'Flights' as const,
@@ -274,7 +318,12 @@ export function FlightsScreen() {
       {editingId ? <Badge tone="green">Editing a saved flight</Badge> : null}
 
       <FormRow>
-        <Field label="Total Price ($)" htmlFor="flight-cost">
+        <Field
+          label="Total Price ($)"
+          htmlFor="flight-cost"
+          required
+          error={touched ? costError : undefined}
+        >
           <TextInput
             id="flight-cost"
             value={form.cost}
@@ -282,11 +331,15 @@ export function FlightsScreen() {
             placeholder="1284"
             inputMode="decimal"
             icon={<DollarIcon size={14} />}
+            invalid={touched && !!costError}
+            required
           />
         </Field>
         <Field
           label="URL"
           htmlFor="flight-url"
+          required
+          error={touched ? linkError : undefined}
           action={
             currentUrl.available ? (
               <UseCurrentUrl onPick={() => void currentUrl.fetch().then((u) => u && set('link', u))} />
@@ -300,6 +353,8 @@ export function FlightsScreen() {
             onChange={(v) => set('link', v)}
             placeholder="https://www.google.com/travel/flights…"
             icon={<LinkIcon size={14} />}
+            invalid={touched && !!linkError}
+            required
           />
         </Field>
       </FormRow>
@@ -309,6 +364,7 @@ export function FlightsScreen() {
         direction="Departure"
         legs={form.departureLegs}
         touched={touched}
+        requiredFirstLeg
         onChange={(legs) => set('departureLegs', legs)}
       />
 
@@ -330,6 +386,7 @@ export function FlightsScreen() {
             direction="Return"
             legs={form.returnLegs}
             touched={touched}
+            requiredFirstLeg={false}
             onChange={(legs) => set('returnLegs', legs)}
           />
         </>

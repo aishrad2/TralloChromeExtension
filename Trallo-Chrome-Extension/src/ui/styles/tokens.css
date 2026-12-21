@@ -385,6 +385,10 @@ select {
   font-weight: 600;
 }
 
+.field__required {
+  color: var(--danger);
+}
+
 .field__hint {
   font-size: 11.5px;
   color: var(--text-faint);
