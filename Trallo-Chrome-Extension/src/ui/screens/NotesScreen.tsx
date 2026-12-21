@@ -48,7 +48,7 @@ export function NotesScreen() {
     setTouched(false)
   }
 
-  const noteError = form.note.trim() ? undefined : 'Write the note first.'
+  const noteError = form.note.trim() ? undefined : 'This field is required'
 
   const save = () => {
     setTouched(true)
@@ -87,12 +87,19 @@ export function NotesScreen() {
     >
       {editingId ? <Badge tone="green">Editing a saved note</Badge> : null}
 
-      <Field label="Note" htmlFor="note-body" error={touched ? noteError : undefined}>
+      <Field
+        label="Note"
+        htmlFor="note-body"
+        required
+        error={touched ? noteError : undefined}
+      >
         <TextArea
           id="note-body"
           value={form.note}
           onChange={(v) => set('note', v)}
           placeholder="Check whether a visa is needed before booking"
+          invalid={touched && !!noteError}
+          required
         />
       </Field>
 

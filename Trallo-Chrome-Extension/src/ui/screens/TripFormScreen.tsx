@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { daysBetween } from '../../core/dates'
+import { daysBetween, parseISODate } from '../../core/dates'
 import type { Trip } from '../../core/types/trip'
 import { useTrip } from '../../state/useTrip'
 import { GhostButton, PrimaryButton } from '../components/Buttons'
@@ -47,10 +47,16 @@ export function TripFormScreen({ trip }: { trip?: Trip }) {
 
   const errors = {
     name: form.name.trim() ? undefined : 'Give the trip a name.',
-    startDate: form.startDate ? undefined : 'Pick a start date.',
+    startDate: !form.startDate
+      ? 'Pick a start date.'
+      : !parseISODate(form.startDate)
+        ? 'Enter a valid date.'
+        : undefined,
     endDate: !form.endDate
       ? 'Pick an end date.'
-      : form.startDate && daysBetween(form.startDate, form.endDate) < 0
+      : !parseISODate(form.endDate)
+        ? 'Enter a valid date.'
+        : parseISODate(form.startDate) && daysBetween(form.startDate, form.endDate) < 0
         ? 'The end date is before the start date.'
         : undefined,
     budget:

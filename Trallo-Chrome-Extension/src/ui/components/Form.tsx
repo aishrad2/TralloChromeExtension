@@ -3,23 +3,31 @@ import { useId, type ChangeEvent, type ReactNode } from 'react'
 type FieldProps = {
   label: string
   htmlFor?: string
+  required?: boolean
   action?: ReactNode
   hint?: string
   error?: string
   children: ReactNode
 }
 
-export function Field({ label, htmlFor, action, hint, error, children }: FieldProps) {
+export function Field({ label, htmlFor, required, action, hint, error, children }: FieldProps) {
   return (
     <div className="field">
       <div className="field__head">
         <label className="field__label" htmlFor={htmlFor}>
           {label}
+          {required ? <span className="field__required" aria-hidden="true"> *</span> : null}
         </label>
         {action}
       </div>
       {children}
-      {error ? <p className="field__error">{error}</p> : hint ? <p className="field__hint">{hint}</p> : null}
+      {error ? (
+        <p id={htmlFor ? `${htmlFor}-error` : undefined} className="field__error" role="alert">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="field__hint">{hint}</p>
+      ) : null}
     </div>
   )
 }
@@ -54,6 +62,7 @@ type TextInputProps = {
   placeholder?: string
   icon?: ReactNode
   invalid?: boolean
+  required?: boolean
   type?: 'text' | 'url' | 'email' | 'date' | 'datetime-local' | 'number'
   inputMode?: 'text' | 'numeric' | 'decimal'
   min?: number
@@ -68,6 +77,7 @@ export function TextInput({
   placeholder,
   icon,
   invalid,
+  required,
   type = 'text',
   inputMode,
   min,
@@ -80,6 +90,10 @@ export function TextInput({
         id={id}
         type={type}
         value={value}
+        required={required}
+        aria-required={required || undefined}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid && id ? `${id}-error` : undefined}
         inputMode={inputMode}
         min={min}
         step={step}
@@ -97,18 +111,26 @@ export function TextArea({
   onChange,
   placeholder,
   rows = 3,
+  invalid,
+  required,
 }: {
   id?: string
   value: string
   onChange: (value: string) => void
   placeholder?: string
   rows?: number
+  invalid?: boolean
+  required?: boolean
 }) {
   return (
-    <Control>
+    <Control invalid={invalid}>
       <textarea
         id={id}
         value={value}
+        required={required}
+        aria-required={required || undefined}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid && id ? `${id}-error` : undefined}
         rows={rows}
         placeholder={placeholder}
         onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onChange(e.target.value)}

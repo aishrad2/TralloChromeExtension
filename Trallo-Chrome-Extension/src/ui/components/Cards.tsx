@@ -3,7 +3,7 @@ import { formatDateRange } from '../../core/dates'
 import { plural } from '../../core/format'
 import type { TabName } from '../../core/types/tabs'
 import type { Trip, TripSummary } from '../../core/types/trip'
-import { IconButton, LinkButton } from './Buttons'
+import { IconButton } from './Buttons'
 import {
   BagIcon,
   CalendarIcon,
@@ -86,7 +86,20 @@ export function TripCard({
         : { value: plural(summary.countdownDays, 'Day'), sub: 'Until departure' }
 
   return (
-    <article className="card tripcard">
+    <article
+      className="card tripcard"
+      role="button"
+      tabIndex={0}
+      aria-label={`Open ${trip.name}`}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onOpen()
+        }
+      }}
+    >
       <div className="tripcard__banner">
         <img className="tripcard__plane" src="images/plane-logo.png" alt="" />
       </div>
@@ -94,10 +107,23 @@ export function TripCard({
         <div className="tripcard__top">
           <Badge tone={STATUS_TONE[summary.status]}>{summary.status}</Badge>
           <span className="savedrow__actions">
-            <IconButton label={`Edit ${trip.name}`} onClick={onEdit}>
+            <IconButton
+              label={`Edit ${trip.name}`}
+              onClick={(event) => {
+                event.stopPropagation()
+                onEdit()
+              }}
+            >
               <PencilIcon size={15} />
             </IconButton>
-            <IconButton label={`Delete ${trip.name}`} danger onClick={onDelete}>
+            <IconButton
+              label={`Delete ${trip.name}`}
+              danger
+              onClick={(event) => {
+                event.stopPropagation()
+                onDelete()
+              }}
+            >
               <TrashIcon size={15} />
             </IconButton>
           </span>
@@ -137,10 +163,6 @@ export function TripCard({
             value={countdown.value}
             sub={countdown.sub}
           />
-        </div>
-
-        <div className="tripcard__foot">
-          <LinkButton onClick={onOpen}>Open Trip Hub →</LinkButton>
         </div>
       </div>
     </article>

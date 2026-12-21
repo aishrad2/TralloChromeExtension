@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { compareTrips } from '../../core/summary'
+import { compareTrips, whatsNextTarget } from '../../core/summary'
 import { useTrip } from '../../state/useTrip'
 import { PrimaryButton } from '../components/Buttons'
 import { EmptyState, TripCard } from '../components/Cards'
@@ -47,12 +47,18 @@ export function MyTripsScreen() {
           trips.map((trip) => {
             const summary = summaryFor(trip.id)
             if (!summary) return null
+            const nextTab = whatsNextTarget(summary.whatsNext)
             return (
               <TripCard
                 key={trip.id}
                 trip={trip}
                 summary={summary}
-                onOpen={() => void actions.openTrip(trip.id)}
+                onOpen={() => {
+                  void (async () => {
+                    await actions.openTrip(trip.id)
+                    if (nextTab) await actions.openSheet(nextTab)
+                  })()
+                }}
                 onEdit={() => actions.goEditTrip(trip.id)}
                 onDelete={() => setPendingDelete(trip.id)}
               />

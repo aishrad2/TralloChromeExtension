@@ -6,6 +6,7 @@ import {
   formatDateTime,
   formatRelative,
   parseISODate,
+  parseLocalDateTime,
   tripLengthDays,
 } from '../src/core/dates'
 
@@ -21,6 +22,14 @@ describe('dates', () => {
     expect(parseISODate('')).toBeNull()
     expect(parseISODate('next tuesday')).toBeNull()
     expect(parseISODate(undefined)).toBeNull()
+    expect(parseISODate('2026-02-29')).toBeNull()
+    expect(parseISODate('2026-03-15 extra')).toBeNull()
+  })
+
+  it('validates local date-time values without accepting normalized dates or times', () => {
+    expect(parseLocalDateTime('2026-03-15T13:45')).toBeInstanceOf(Date)
+    expect(parseLocalDateTime('2026-02-30T13:45')).toBeNull()
+    expect(parseLocalDateTime('2026-03-15T24:00')).toBeNull()
   })
 
   it('counts trip length inclusively', () => {

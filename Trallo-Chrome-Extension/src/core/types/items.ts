@@ -1,12 +1,5 @@
 import type { TabName } from './tabs'
 
-/** Dropdown values, copied verbatim from the master template's data validation. */
-export const NECESSITY_LEVELS = [
-  'Only need one for group',
-  'Everyone needs to bring',
-  'Optional',
-] as const
-export type Necessity = (typeof NECESSITY_LEVELS)[number]
 
 export const EXPENSE_TYPES = ['Flight', 'Hotel', 'Bucket List', 'Packing List'] as const
 export type ExpenseType = (typeof EXPENSE_TYPES)[number]
@@ -34,16 +27,27 @@ export type Layover = {
   departTime?: string
 }
 
+export type FlightLeg = {
+  airlineFlight: string
+  departAirport: string
+  arriveAirport: string
+  departTime: string
+  arriveTime: string
+  layoverLength?: string
+}
+
 export type FlightItem = TripItemBase & {
   tab: 'Flights'
   airlineFlight: string
   cost?: number
   departAirport?: string
   arriveAirport?: string
-  /** Structured in the app, serialised into the template's single Layovers cell. */
+  /** Legacy field retained for older in-memory flight records. */
   layovers: Layover[]
   departTime?: string
   arriveTime?: string
+  departureLegs?: FlightLeg[]
+  returnLegs?: FlightLeg[]
   notes?: string
 }
 
@@ -55,7 +59,6 @@ export type HotelItem = TripItemBase & {
   checkOut?: string
   pricePerNight?: number
   beds?: number
-  guests?: number
   notes?: string
 }
 
@@ -75,7 +78,6 @@ export type PackingItem = TripItemBase & {
   tab: 'Packing List'
   item: string
   category?: string
-  necessity?: Necessity
   assignedTo?: string
   notes?: string
   /** (added column) Drives the "N% Complete" badge. */
